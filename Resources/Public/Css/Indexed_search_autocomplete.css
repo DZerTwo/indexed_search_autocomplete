@@ -20,6 +20,8 @@
 }
 .tx-indexedsearch-autocomplete li {
 	padding: 2px 5px;
+	word-break: break-word; /* fallback for browsers without overflow-wrap: anywhere */
+	overflow-wrap: anywhere;
 }
 .tx-indexedsearch-autocomplete a {
 	display: block;

@@ -49,16 +49,16 @@ composer require id/indexed-search-autocomplete
 
 Download and install the [extension][2] with the extension manager module.
 
-**Step 3:** No manual TypoScript activation is required — constants and setup (including the AJAX `PAGE` endpoint, typeNum `7423794`) are loaded globally by the extension's `ext_localconf.php`. Activating the Site Set in `Site Management > Sites > Edit your site > Sets > Add: "IndexedSearch Autocomplete"` is optional (site-scoped overrides of the view paths).
+**Step 3:** No manual TypoScript activation is required — constants and setup (including the AJAX `PAGE` endpoint, typeNum `7423794`) are loaded globally by the extension's `ext_localconf.php`. The Site Set is optional; it is not required for loading TypoScript or the autocomplete endpoint. Add "IndexedSearch Autocomplete" in `Site Management > Sites > Edit your site > Sets` if you want to use the site-scoped configuration.
 
 **Step 4:** Outsource from the EXT:indexed_search the `Partials/Form.html` Template. Like this:
 ```typoscript
 plugin {
   tx_indexedsearch {
     view {
-      templateRootPath = fileadmin/Resources/Plugin/IndexedSearch/Private/Templates/
-      partialRootPath = fileadmin/Resources/Plugin/IndexedSearch/Private/Partials/
-      layoutRootPath = fileadmin/Resources/Plugin/IndexedSearch/Private/Layouts/
+      templateRootPaths.20 = fileadmin/Resources/Plugin/IndexedSearch/Private/Templates/
+      partialRootPaths.20 = fileadmin/Resources/Plugin/IndexedSearch/Private/Partials/
+      layoutRootPaths.20 = fileadmin/Resources/Plugin/IndexedSearch/Private/Layouts/
     }
   }
 }
@@ -75,7 +75,7 @@ plugin {
 
 **TYPO3 13.x & 14.x:**
 ```html
-<div class="search-autocomplete-results no-results" data-mode="word" data-searchonclick="false" data-maxresults="10" data-minlength="2" data-searchurl="{f:uri.action(action: 'search', controller: 'Search', extensionName: 'IndexedSearchAutocomplete', pluginName: 'Search', pageType: '7423794', noCache: 1)}"></div>
+<div class="search-autocomplete-results no-results" data-mode="word" data-searchonclick="false" data-maxresults="10" data-minlength="3" data-searchurl="{f:uri.action(action: 'search', controller: 'Search', extensionName: 'IndexedSearchAutocomplete', pluginName: 'Search', pageType: '7423794')}"></div>
 ```
 
 **Form.html Example TYPO3 v13.x & v14.x:**
@@ -83,33 +83,51 @@ plugin {
 <div class="tx-indexedsearch-form">
   <label for="tx-indexedsearch-searchbox-sword"><f:translate key="form.searchFor" />:</label>
   <f:form.textfield name="search[sword]" value="{sword}" id="tx-indexedsearch-searchbox-sword" class="tx-indexedsearch-searchbox-sword indexed-search-autocomplete-sword" />
-  <div class="search-autocomplete-results no-results" data-mode="word" data-searchonclick="false" data-maxresults="10" data-minlength="2" data-searchurl="{f:uri.action(action: 'search', controller: 'Search', extensionName: 'IndexedSearchAutocomplete', pluginName: 'Search', pageType: '7423794', noCache: 1)}"></div>
+  <div class="search-autocomplete-results no-results" data-mode="word" data-searchonclick="false" data-maxresults="10" data-minlength="3" data-searchurl="{f:uri.action(action: 'search', controller: 'Search', extensionName: 'IndexedSearchAutocomplete', pluginName: 'Search', pageType: '7423794')}"></div>
 </div>
 ```
 
 **Step 8:** Now you can configure the plugins options with the parameters of that `<div>` (see options)
 
-**Step 9:** TYPO3 Site-Config add the new PAGE typeNum `7423794`, here a Example: 
+**Step 9 (optional):** The endpoint already works using `?type=7423794`. If the site uses a `PageType` route enhancer and you want a readable endpoint suffix, add only this entry under its existing `map` (keep all other settings and mappings unchanged):
 ```yaml
-routeEnhancers:
-  PageTypeSuffix:
-   type: PageType
-   default: /
-   index: ''
-   map:
-     /: 0
-     sitemap.xml: 500001
-     autocomplete: 7423794
+autocomplete: 7423794
 ```
+
+**Upgrade hint:** If your existing `f:uri.action()` includes `noCache: 1`, remove that argument. The dedicated endpoint already disables the page cache (`search.config.no_cache = 1`); adding `no_cache=1` to the URL unnecessarily disables the TypoScript cache as well.
 **Additional:** Make sure to disable Indexed-Search option "_Use MySQL specific fulltext search_", otherwise the word-suggestion won't work!
 
 ### Options
 
 * **data-mode="word"** => the following values are possible: `word` or `link`. Depending on which option you choose, the plugin will suggest either words or links as you type. You can edit both template files at indexed_search_autocomplete/Resources/Private/Partials/ (Fluid)
 * **Note:** _Autocomplete completes **single words** only. Typing a partial phrase such as `typo3 autocom` will not complete the second word — suggestions are matched against individual words stored in the `index_words` table._
-* **data-maxresults="10"** => The maximum number of entries per suggestion (Fluid)
-* **data-minlength="2"** => How many characters must be in the input field for the plugin to make it's first suggestion (Fluid)
+* **data-maxresults="10"** => Maximum number of entries per suggestion (default: 10; the server clamps the requested value to 1–50 in both modes).
+* **data-minlength="3"** => Minimum length of the trimmed input before JavaScript requests suggestions (default: 3). This is a client-side option. The current server rejects empty/non-string terms; a separate server-side minimum of 2 characters is tracked in [#37](https://github.com/ingeniumdesign/indexed_search_autocomplete/issues/37).
 * **data-searchonclick="false"** => If a suggestion is selected, should this submit the form (so basically the search starts after selecting a word). Possible values are "false" or "true". 
+
+### Suggestion box width and alignment
+
+By default, the suggestion box is 200 px wide and its left edge is aligned with the `.search-autocomplete-results` container, not automatically with the search input. Depending on your form layout this can overlap the submit button. The default is unchanged; the box wraps long words and link titles to avoid overflowing its width.
+
+To align the box with the input, place the search input and results container inside a wrapper (for example, `.search-field-with-autocomplete`) and keep the submit button outside that wrapper. Add site CSS after the extension stylesheet. For example, if the wrapper defines the desired input width:
+
+```css
+.search-field-with-autocomplete {
+    display: inline-block;
+    width: 16rem;
+    max-width: 100%;
+}
+.search-field-with-autocomplete .indexed-search-autocomplete-sword {
+    box-sizing: border-box;
+    width: 100%;
+}
+.search-field-with-autocomplete .tx-indexedsearch-autocomplete {
+    width: 100%;
+    left: 0;
+}
+```
+
+Adjust the wrapper width or the overlay's `left` offset to suit your theme; no JavaScript change is needed.
 
 # Contact &amp; Communication
 
